@@ -8,12 +8,14 @@ import {
 } from 'react';
 import { fetchAirQuality } from '../api/airQuality';
 import { fetchNearbyTransit } from '../api/transit';
+import { fetchWeather } from '../api/weather';
 import type {
   AirQualityData,
   AppSettings,
   FavoriteRoute,
   LocationPoint,
   TransitFeedResult,
+  WeatherData,
 } from '../types';
 import { storage } from '../utils/storage';
 
@@ -21,10 +23,13 @@ interface AppState {
   activeLocation: LocationPoint;
   selectedStopId: string | null;
   airQuality: AirQualityData | null;
+  weather: WeatherData | null;
   transit: TransitFeedResult | null;
   aqLoading: boolean;
+  weatherLoading: boolean;
   transitLoading: boolean;
   aqError: string | null;
+  weatherError: string | null;
   transitError: string | null;
   favoriteLocations: LocationPoint[];
   favoriteRoutes: FavoriteRoute[];
@@ -38,6 +43,9 @@ type AppAction =
   | { type: 'AQ_REQUEST' }
   | { type: 'AQ_SUCCESS'; payload: AirQualityData }
   | { type: 'AQ_ERROR'; payload: string }
+  | { type: 'WEATHER_REQUEST' }
+  | { type: 'WEATHER_SUCCESS'; payload: WeatherData }
+  | { type: 'WEATHER_ERROR'; payload: string }
   | { type: 'TRANSIT_REQUEST' }
   | { type: 'TRANSIT_SUCCESS'; payload: TransitFeedResult }
   | { type: 'TRANSIT_ERROR'; payload: string }
@@ -65,10 +73,13 @@ function createInitialState(): AppState {
     activeLocation: initialLocation,
     selectedStopId: null,
     airQuality: null,
+    weather: null,
     transit: null,
     aqLoading: false,
+    weatherLoading: false,
     transitLoading: false,
     aqError: null,
+    weatherError: null,
     transitError: null,
     favoriteLocations: favs,
     favoriteRoutes: storage.getFavoriteRoutes(),
@@ -100,6 +111,12 @@ function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, aqLoading: false, airQuality: action.payload };
     case 'AQ_ERROR':
       return { ...state, aqLoading: false, aqError: action.payload };
+    case 'WEATHER_REQUEST':
+      return { ...state, weatherLoading: true, weatherError: null };
+    case 'WEATHER_SUCCESS':
+      return { ...state, weatherLoading: false, weather: action.payload };
+    case 'WEATHER_ERROR':
+      return { ...state, weatherLoading: false, weatherError: action.payload };
     case 'TRANSIT_REQUEST':
       return { ...state, transitLoading: true, transitError: null };
     case 'TRANSIT_SUCCESS':
@@ -154,6 +171,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const loadDataForLocation = useCallback(
     async (location: LocationPoint, forceRefresh = false) => {
       dispatch({ type: 'AQ_REQUEST' });
+      dispatch({ type: 'WEATHER_REQUEST' });
       dispatch({ type: 'TRANSIT_REQUEST' });
 
       const aqPromise = fetchAirQuality(location, {
@@ -182,6 +200,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
           dispatch({ type: 'AQ_ERROR', payload: message });
         });
 
+      const weatherPromise = fetchWeather(location, { forceRefresh })
+        .then((data) => dispatch({ type: 'WEATHER_SUCCESS', payload: data }))
+        .catch((err: unknown) => {
+          const message =
+            err instanceof Error ? err.message : 'Unable to load weather data.';
+          dispatch({ type: 'WEATHER_ERROR', payload: message });
+        });
+
       const transitPromise = fetchNearbyTransit(location, {
         radiusMeters: state.settings.transitRadiusMeters,
         transitlandApiKey: state.settings.transitlandApiKey,
@@ -194,7 +220,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           dispatch({ type: 'TRANSIT_ERROR', payload: message });
         });
 
-      await Promise.all([aqPromise, transitPromise]);
+      await Promise.all([aqPromise, weatherPromise, transitPromise]);
     },
     [
       state.settings.aqiAlertThreshold,

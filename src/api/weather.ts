@@ -1,0 +1,69 @@
+import type { LocationPoint, WeatherData } from '../types';
+import { readCache, writeCache } from '../utils/storage';
+import { fetchJson } from './client';
+
+const WEATHER_TTL_MS = 10 * 60 * 1000;
+
+interface OpenMeteoWeatherResponse {
+  current?: {
+    time: string;
+    temperature_2m?: number | null;
+    apparent_temperature?: number | null;
+    relative_humidity_2m?: number | null;
+    wind_speed_10m?: number | null;
+    weather_code?: number | null;
+  };
+}
+
+function describeWmoCode(code: number | null): string {
+  if (code === null) return 'Unavailable';
+  if (code === 0) return 'Clear Sky';
+  if (code <= 3) return 'Partly Cloudy';
+  if (code === 45 || code === 48) return 'Fog / Haze';
+  if (code >= 51 && code <= 57) return 'Drizzle';
+  if (code >= 61 && code <= 67) return 'Rain';
+  if (code >= 71 && code <= 77) return 'Snow';
+  if (code >= 80 && code <= 82) return 'Rain Showers';
+  if (code >= 95) return 'Thunderstorm';
+  return 'Cloudy';
+}
+
+export async function fetchWeather(
+  location: LocationPoint,
+  options: { forceRefresh?: boolean } = {},
+): Promise<WeatherData> {
+  const cacheKey = `wx_${location.latitude.toFixed(3)}_${location.longitude.toFixed(3)}`;
+
+  if (!options.forceRefresh) {
+    const cached = readCache<WeatherData>(cacheKey);
+    if (cached) {
+      return { ...cached, fromCache: true };
+    }
+  }
+
+  const params = new URLSearchParams({
+    latitude: location.latitude.toFixed(4),
+    longitude: location.longitude.toFixed(4),
+    current: 'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code',
+    timezone: 'auto',
+  });
+
+  const url = `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
+  const raw = await fetchJson<OpenMeteoWeatherResponse>(url);
+  const code = raw.current?.weather_code ?? null;
+
+  const result: WeatherData = {
+    locationId: location.id,
+    temperatureC: raw.current?.temperature_2m ?? null,
+    feelsLikeC: raw.current?.apparent_temperature ?? null,
+    humidityPct: raw.current?.relative_humidity_2m ?? null,
+    windSpeedKmh: raw.current?.wind_speed_10m ?? null,
+    weatherCode: code,
+    conditionLabel: describeWmoCode(code),
+    fetchedAt: raw.current?.time ?? new Date().toISOString(),
+    fromCache: false,
+  };
+
+  writeCache(cacheKey, result, WEATHER_TTL_MS);
+  return result;
+}

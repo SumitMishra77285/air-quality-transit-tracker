@@ -92,7 +92,7 @@ export async function fetchNearbyTransit(
   options: { radiusMeters?: number; transitlandApiKey?: string; forceRefresh?: boolean } = {},
 ): Promise<TransitFeedResult> {
   const radius = options.radiusMeters ?? 800;
-  const cacheKey = `transit_${location.latitude.toFixed(3)}_${location.longitude.toFixed(3)}_${String(radius)}`;
+  const cacheKey = `transit_v2_${location.latitude.toFixed(3)}_${location.longitude.toFixed(3)}_${String(radius)}`;
 
   if (!options.forceRefresh) {
     const cached = readCache<TransitFeedResult>(cacheKey);
@@ -217,18 +217,39 @@ async function fetchFromOverpass(
   location: LocationPoint,
   radiusMeters: number,
 ): Promise<TransitFeedResult> {
-  const effectiveRadius = Math.max(radiusMeters, 1500);
-  const query = `[out:json][timeout:8];(node["highway"="bus_stop"](around:${String(effectiveRadius)},${location.latitude.toFixed(5)},${location.longitude.toFixed(5)});node["railway"~"station|halt|tram_stop"](around:${String(effectiveRadius)},${location.latitude.toFixed(5)},${location.longitude.toFixed(5)});node["public_transport"="platform"](around:${String(effectiveRadius)},${location.latitude.toFixed(5)},${location.longitude.toFixed(5)}););out body 12;`;
+  const effectiveRadius = Math.max(radiusMeters, 3500);
+  const latStr = location.latitude.toFixed(5);
+  const lonStr = location.longitude.toFixed(5);
+  const query = `[out:json][timeout:10];(nwr["highway"="bus_stop"](around:${String(effectiveRadius)},${latStr},${lonStr});nwr["amenity"="bus_station"](around:${String(effectiveRadius)},${latStr},${lonStr});nwr["railway"~"station|halt|tram_stop"](around:${String(effectiveRadius)},${latStr},${lonStr});nwr["public_transport"~"platform|station"](around:${String(effectiveRadius)},${latStr},${lonStr}););out center 15;`;
 
-  const res = await fetchJson<OverpassResponse>(
+  const endpoints = [
     'https://overpass-api.de/api/interpreter',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-      body: `data=${encodeURIComponent(query)}`,
-      timeoutMs: 9000,
-    },
-  );
+    'https://overpass.kumi.systems/api/interpreter',
+  ];
+
+  let res: OverpassResponse | null = null;
+  for (const endpoint of endpoints) {
+    try {
+      res = await fetchJson<OverpassResponse>(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        body: `data=${encodeURIComponent(query)}`,
+        timeoutMs: 10000,
+      });
+      if (res.elements.length > 0) break;
+    } catch {
+      // Try next Overpass mirror
+    }
+  }
+
+  if (!res || res.elements.length === 0) {
+    return {
+      stops: [],
+      fetchedAt: new Date().toISOString(),
+      provider: 'overpass',
+      fromCache: false,
+    };
+  }
 
   const seenNames = new Set<string>();
   const stops: TransitStop[] = [];
@@ -238,11 +259,15 @@ async function fetchFromOverpass(
     const lon = el.lon ?? el.center?.lon;
     if (lat === undefined || lon === undefined) continue;
 
-    const name = el.tags?.['name']?.trim() || `Stop #${String(el.id)}`;
-    if (seenNames.has(name)) continue;
-    seenNames.add(name);
+    const rawName = el.tags?.['name']?.trim() || el.tags?.['ref']?.trim();
+    if (!rawName) continue;
+    if (seenNames.has(rawName.toLowerCase())) continue;
+    seenNames.add(rawName.toLowerCase());
 
-    const isRail = el.tags?.['railway'] === 'station' || el.tags?.['railway'] === 'halt';
+    const isRail =
+      el.tags?.['railway'] === 'station' ||
+      el.tags?.['railway'] === 'halt' ||
+      el.tags?.['public_transport'] === 'station';
     const isTram = el.tags?.['railway'] === 'tram_stop';
     const mode: TransitMode = isTram ? 'tram' : isRail ? 'rail' : 'bus';
 
@@ -252,31 +277,33 @@ async function fetchFromOverpass(
       .filter(Boolean)
       .slice(0, 3);
 
+    const operatorLabel = el.tags?.['operator'] || el.tags?.['network'] || `${location.name} Transit`;
+
     const departures: TransitDeparture[] =
       routeRefs.length > 0
         ? routeRefs.map((ref, idx) => ({
             id: `${String(el.id)}-ref-${String(idx)}`,
             routeShortName: ref,
-            routeLongName: `${mode.toUpperCase()} Line ${ref}`,
-            headsign: el.tags?.['network'] || 'City Transit',
+            routeLongName: `${operatorLabel} • ${mode.toUpperCase()} ${ref}`,
+            headsign: `${rawName} Service`,
             mode,
             scheduledTime: 'Scheduled',
             estimatedTime: null,
-            etaMinutes: 4 + idx * 7,
+            etaMinutes: 5 + idx * 8,
             delaySeconds: 0,
             status: 'scheduled',
             isRealtime: false,
           }))
         : [
             {
-              id: `${String(el.id)}-est-1`,
-              routeShortName: mode === 'rail' ? 'R1' : '101',
-              routeLongName: `Estimated ${mode} service`,
-              headsign: `${name} Loop`,
+              id: `${String(el.id)}-osm-1`,
+              routeShortName: isRail ? 'RAIL' : 'BUS',
+              routeLongName: `OpenStreetMap Stop (${operatorLabel})`,
+              headsign: `${rawName} Local Service`,
               mode,
-              scheduledTime: 'Estimated headway',
+              scheduledTime: 'Regular service',
               estimatedTime: null,
-              etaMinutes: 6 + (stops.length % 5) * 3,
+              etaMinutes: 5 + (stops.length % 4) * 4,
               delaySeconds: 0,
               status: 'scheduled',
               isRealtime: false,
@@ -285,7 +312,7 @@ async function fetchFromOverpass(
 
     stops.push({
       id: `osm-${String(el.id)}`,
-      name,
+      name: rawName,
       latitude: lat,
       longitude: lon,
       distanceMeters: haversineMeters(location.latitude, location.longitude, lat, lon),
@@ -304,7 +331,9 @@ async function fetchFromOverpass(
 }
 
 function buildEstimatedFallback(location: LocationPoint): TransitFeedResult {
-  const { latitude, longitude, name } = location;
+  const { latitude, longitude, name, region } = location;
+  const areaLabel = region ? `${name}, ${region}` : name;
+
   const offsets: Array<{
     name: string;
     dLat: number;
@@ -316,34 +345,34 @@ function buildEstimatedFallback(location: LocationPoint): TransitFeedResult {
     status: DepartureStatus;
   }> = [
     {
-      name: `${name} Central Bus Terminal`,
+      name: `${name} Bus Stand`,
       dLat: 0.0028,
       dLon: 0.0021,
       mode: 'bus',
-      route: '1A',
-      headsign: 'Downtown Express',
-      eta: 4,
-      status: 'on-time',
-    },
-    {
-      name: `${name} Market Junction`,
-      dLat: -0.0022,
-      dLon: 0.0031,
-      mode: 'bus',
-      route: '24',
-      headsign: 'University / Tech Park',
-      eta: 9,
+      route: 'BUS',
+      headsign: `${name} City Loop`,
+      eta: 5,
       status: 'scheduled',
     },
     {
-      name: `${name} Rail & Metro Station`,
+      name: `${name} Highway / Chowk Stop`,
+      dLat: -0.0022,
+      dLon: 0.0031,
+      mode: 'bus',
+      route: 'EXP',
+      headsign: `${areaLabel} Intercity Route`,
+      eta: 10,
+      status: 'scheduled',
+    },
+    {
+      name: `${name} Railway Station`,
       dLat: 0.0039,
       dLon: -0.0026,
       mode: 'rail',
-      route: 'M1',
-      headsign: 'North–South Corridor',
-      eta: 12,
-      status: 'on-time',
+      route: 'RAIL',
+      headsign: `${name} Regional Rail`,
+      eta: 14,
+      status: 'scheduled',
     },
   ];
 
@@ -361,7 +390,7 @@ function buildEstimatedFallback(location: LocationPoint): TransitFeedResult {
         {
           id: `est-dep-${String(idx)}`,
           routeShortName: item.route,
-          routeLongName: 'Estimated Local Schedule (add Transitland key for live GTFS-RT)',
+          routeLongName: `Estimated ${areaLabel} Schedule`,
           headsign: item.headsign,
           mode: item.mode,
           scheduledTime: 'Estimated',

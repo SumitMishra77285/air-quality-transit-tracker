@@ -6,6 +6,7 @@ import { FavoritesPanel } from '../components/FavoritesPanel';
 import { LocationPicker } from '../components/LocationPicker';
 import { MapView } from '../components/MapView';
 import { TransitPanel } from '../components/TransitPanel';
+import { WeatherPanel } from '../components/WeatherPanel';
 
 export function Dashboard() {
   return (
@@ -15,6 +16,7 @@ export function Dashboard() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
+          <WeatherPanel />
           <AirQualityPanel />
           <AirQualityTrend />
           <MapView />

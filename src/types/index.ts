@@ -45,6 +45,18 @@ export interface AirQualityData {
   fromCache?: boolean;
 }
 
+export interface WeatherData {
+  locationId: string;
+  temperatureC: number | null;
+  feelsLikeC: number | null;
+  humidityPct: number | null;
+  windSpeedKmh: number | null;
+  weatherCode: number | null;
+  conditionLabel: string;
+  fetchedAt: string;
+  fromCache?: boolean;
+}
+
 export type TransitMode = 'bus' | 'rail' | 'metro' | 'tram' | 'ferry';
 
 export type DepartureStatus = 'on-time' | 'delayed' | 'early' | 'scheduled';
