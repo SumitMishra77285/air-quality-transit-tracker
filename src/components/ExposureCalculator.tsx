@@ -3,6 +3,7 @@ import { Calculator } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 
 type CommuteOption = 'walk' | 'cycle' | 'bus' | 'metro';
+type RoutePreference = 'fastest' | 'low-exposure';
 
 const MODE_FACTORS: Record<CommuteOption, { label: string; factor: number; note: string }> = {
   walk: { label: 'Walking', factor: 1.0, note: 'Baseline outdoor breathing rate' },
@@ -15,13 +16,17 @@ export function ExposureCalculator() {
   const { state } = useAppContext();
   const [minutes, setMinutes] = useState(25);
   const [mode, setMode] = useState<CommuteOption>('bus');
+  const [routePref, setRoutePref] = useState<RoutePreference>('low-exposure');
 
   const pm25 = state.airQuality?.pollutants.pm25;
   if (pm25 === null || pm25 === undefined) return null;
 
   const selected = MODE_FACTORS[mode];
-  const doseScore = (pm25 * (minutes / 60) * selected.factor).toFixed(1);
-  const walkScore = (pm25 * (minutes / 60) * MODE_FACTORS.walk.factor).toFixed(1);
+  const routeMultiplier = routePref === 'low-exposure' ? 0.8 : 1.0;
+  const effectiveMinutes = routePref === 'low-exposure' ? Math.round(minutes * 1.15) : minutes;
+
+  const doseScore = (pm25 * (effectiveMinutes / 60) * selected.factor * routeMultiplier).toFixed(1);
+  const fastestWalkScore = (pm25 * (minutes / 60) * MODE_FACTORS.walk.factor).toFixed(1);
 
   return (
     <section
@@ -31,18 +36,43 @@ export function ExposureCalculator() {
       <div className="flex items-center gap-2">
         <Calculator className="h-5 w-5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
         <h2 id="exposure-calc-heading" className="text-base font-semibold text-slate-900 dark:text-slate-100">
-          Commute Exposure Estimator
+          Commute Exposure &amp; Route Toggle
         </h2>
       </div>
       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-        Compare relative PM2.5 exposure ({pm25.toFixed(1)} µg/m³) by travel mode and duration.
+        Compare fastest vs. low-exposure routes at {pm25.toFixed(1)} µg/m³ PM2.5.
       </p>
 
       <div className="mt-3 space-y-3">
+        <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
+          <button
+            type="button"
+            onClick={() => setRoutePref('fastest')}
+            className={`rounded-lg py-1.5 text-xs font-semibold transition ${
+              routePref === 'fastest'
+                ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            Fastest Route
+          </button>
+          <button
+            type="button"
+            onClick={() => setRoutePref('low-exposure')}
+            className={`rounded-lg py-1.5 text-xs font-semibold transition ${
+              routePref === 'low-exposure'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            Low-Exposure Route
+          </button>
+        </div>
+
         <div>
           <div className="flex justify-between text-xs font-medium text-slate-700 dark:text-slate-200">
-            <label htmlFor="commute-minutes">Trip duration</label>
-            <span>{minutes} min</span>
+            <label htmlFor="commute-minutes">Base trip duration</label>
+            <span>{effectiveMinutes} min</span>
           </div>
           <input
             id="commute-minutes"
@@ -79,12 +109,12 @@ export function ExposureCalculator() {
         <div className="rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-900/60">
           <div className="flex items-baseline justify-between">
             <span className="font-medium text-slate-600 dark:text-slate-300">
-              Estimated intake index ({selected.label}):
+              Estimated intake ({selected.label}):
             </span>
             <span className="text-lg font-bold text-sky-700 dark:text-sky-400">{doseScore}</span>
           </div>
           <p className="mt-1 text-slate-500 dark:text-slate-400">
-            {selected.note} (vs. {walkScore} walking for {minutes} min).
+            {selected.note} (vs. {fastestWalkScore} walking fastest route).
           </p>
         </div>
       </div>
