@@ -4,6 +4,15 @@ import { MapPin } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { formatDistance } from '../utils/format';
 
+function aqiZoneColor(usAqi: number | null): string {
+  if (usAqi === null) return '#0ea5e9';
+  if (usAqi <= 50) return '#10b981';
+  if (usAqi <= 100) return '#f59e0b';
+  if (usAqi <= 150) return '#f97316';
+  if (usAqi <= 200) return '#e11d48';
+  return '#7e22ce';
+}
+
 export function MapView() {
   const { state, selectStop } = useAppContext();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -45,6 +54,16 @@ export function MapView() {
     }
     group.clearLayers();
 
+    const zoneColor = aqiZoneColor(state.airQuality?.usAqi ?? null);
+    L.circle([latitude, longitude], {
+      radius: state.settings.transitRadiusMeters,
+      color: zoneColor,
+      fillColor: zoneColor,
+      fillOpacity: 0.12,
+      weight: 1.5,
+      dashArray: '4 4',
+    }).addTo(group);
+
     L.circleMarker([latitude, longitude], {
       radius: 9,
       color: '#0369a1',
@@ -52,7 +71,9 @@ export function MapView() {
       fillOpacity: 0.9,
       weight: 2,
     })
-      .bindPopup(`<strong>${name}</strong><br/>Active monitoring point`)
+      .bindPopup(
+        `<strong>${name}</strong><br/>US AQI: ${state.airQuality?.usAqi !== null && state.airQuality?.usAqi !== undefined ? String(Math.round(state.airQuality.usAqi)) : 'N/A'}`,
+      )
       .addTo(group);
 
     for (const stop of state.transit?.stops ?? []) {
@@ -75,18 +96,26 @@ export function MapView() {
         marker.openPopup();
       }
     }
-  }, [state.activeLocation, state.transit, state.selectedStopId, state.settings.distanceUnit, selectStop]);
+  }, [
+    state.activeLocation,
+    state.airQuality,
+    state.transit,
+    state.selectedStopId,
+    state.settings.distanceUnit,
+    state.settings.transitRadiusMeters,
+    selectStop,
+  ]);
 
   return (
     <section
       aria-labelledby="map-view-heading"
-      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-5"
+      className="rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm transition hover:shadow-md dark:border-slate-700 dark:bg-slate-800/90 sm:p-5"
     >
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <MapPin className="h-5 w-5 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+          <MapPin className="h-5 w-5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
           <h2 id="map-view-heading" className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            Area &amp; Stop Map
+            Area, AQI Zone &amp; Stop Map
           </h2>
         </div>
         <span className="text-xs text-slate-500 dark:text-slate-400">

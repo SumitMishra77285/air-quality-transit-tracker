@@ -2,6 +2,7 @@ import { AirQualityPanel } from '../components/AirQualityPanel';
 import { AirQualityTrend } from '../components/AirQualityTrend';
 import { CityCompare } from '../components/CityCompare';
 import { CommuteAdvisory } from '../components/CommuteAdvisory';
+import { ExposureCalculator } from '../components/ExposureCalculator';
 import { FavoritesPanel } from '../components/FavoritesPanel';
 import { LocationPicker } from '../components/LocationPicker';
 import { MapView } from '../components/MapView';
@@ -24,6 +25,7 @@ export function Dashboard() {
         </div>
 
         <div className="space-y-5 lg:col-span-1">
+          <ExposureCalculator />
           <FavoritesPanel />
           <CityCompare />
         </div>

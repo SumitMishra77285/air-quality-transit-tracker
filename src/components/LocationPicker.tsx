@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Crosshair, MapPin, Search, Star } from 'lucide-react';
+import { Check, Crosshair, MapPin, Search, Share2, Star } from 'lucide-react';
 import { reverseGeocode, searchLocations } from '../api/geocoding';
 import { useAppContext } from '../context/AppContext';
 import type { LocationPoint } from '../types';
@@ -18,11 +18,28 @@ export function LocationPicker() {
   const [results, setResults] = useState<LocationPoint[]>([]);
   const [searching, setSearching] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isFavorite = state.favoriteLocations.some(
     (loc) => loc.id === state.activeLocation.id,
   );
+
+  async function handleShare() {
+    const params = new URLSearchParams({
+      city: state.activeLocation.name,
+      lat: state.activeLocation.latitude.toFixed(4),
+      lon: state.activeLocation.longitude.toFixed(4),
+    });
+    const shareUrl = `${window.location.origin}/?${params.toString()}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError(`Copy link: ${shareUrl}`);
+    }
+  }
 
   async function handleSearch(event: FormEvent) {
     event.preventDefault();
@@ -101,19 +118,30 @@ export function LocationPicker() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => toggleFavoriteLocation(state.activeLocation)}
-          aria-pressed={isFavorite}
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-sm font-medium transition active:scale-95 ${
-            isFavorite
-              ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200'
-              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200'
-          }`}
-        >
-          <Star className={`h-4 w-4 ${isFavorite ? 'fill-amber-500 text-amber-500' : ''}`} aria-hidden="true" />
-          {isFavorite ? 'Saved' : 'Save Location'}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleShare()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 active:scale-95 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
+          >
+            {copied ? <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" /> : <Share2 className="h-4 w-4" aria-hidden="true" />}
+            {copied ? 'Copied!' : 'Share'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => toggleFavoriteLocation(state.activeLocation)}
+            aria-pressed={isFavorite}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-sm font-medium transition active:scale-95 ${
+              isFavorite
+                ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200'
+                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200'
+            }`}
+          >
+            <Star className={`h-4 w-4 ${isFavorite ? 'fill-amber-500 text-amber-500' : ''}`} aria-hidden="true" />
+            {isFavorite ? 'Saved' : 'Save Location'}
+          </button>
+        </div>
       </div>
 
       <form onSubmit={handleSearch} className="mt-4 flex flex-col gap-2 sm:flex-row" role="search">

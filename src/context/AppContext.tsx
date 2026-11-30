@@ -64,10 +64,32 @@ const DEFAULT_LOCATION: LocationPoint = {
   source: 'search',
 };
 
+function getLocationFromUrl(): LocationPoint | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const city = params.get('city');
+    const lat = Number(params.get('lat'));
+    const lon = Number(params.get('lon'));
+    if (city && Number.isFinite(lat) && Number.isFinite(lon) && lat !== 0 && lon !== 0) {
+      return {
+        id: `${lat.toFixed(4)},${lon.toFixed(4)}`,
+        name: city,
+        latitude: lat,
+        longitude: lon,
+        source: 'search',
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function createInitialState(): AppState {
   const history = storage.getSearchHistory();
   const favs = storage.getFavoriteLocations();
-  const initialLocation = history[0] ?? favs[0] ?? DEFAULT_LOCATION;
+  const shared = getLocationFromUrl();
+  const initialLocation = shared ?? history[0] ?? favs[0] ?? DEFAULT_LOCATION;
 
   return {
     activeLocation: initialLocation,
