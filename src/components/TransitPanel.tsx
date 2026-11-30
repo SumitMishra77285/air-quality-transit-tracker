@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Bus, Star, Train } from 'lucide-react';
+import { Bus, Search, Star, Train } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import type { DepartureStatus, TransitMode } from '../types';
-import { formatDistance } from '../utils/format';
+import { formatDistance, formatWalkingTime } from '../utils/format';
 
 const STATUS_BADGES: Record<DepartureStatus, string> = {
   'on-time': 'bg-emerald-100 text-emerald-900',
@@ -23,6 +23,7 @@ export function TransitPanel() {
     settings,
   } = state;
   const [modeFilter, setModeFilter] = useState<TransitMode | 'all'>('all');
+  const [stopQuery, setStopQuery] = useState('');
 
   useEffect(() => {
     if (!selectedStopId) return;
@@ -32,9 +33,20 @@ export function TransitPanel() {
     });
   }, [selectedStopId]);
 
-  const stops = (transit?.stops ?? []).filter(
-    (stop) => modeFilter === 'all' || stop.modes.includes(modeFilter),
-  );
+  const queryLower = stopQuery.trim().toLowerCase();
+  const stops = (transit?.stops ?? []).filter((stop) => {
+    const matchesMode = modeFilter === 'all' || stop.modes.includes(modeFilter);
+    if (!matchesMode) return false;
+    if (!queryLower) return true;
+    return (
+      stop.name.toLowerCase().includes(queryLower) ||
+      stop.departures.some(
+        (d) =>
+          d.routeShortName.toLowerCase().includes(queryLower) ||
+          d.headsign.toLowerCase().includes(queryLower),
+      )
+    );
+  });
 
   return (
     <section
@@ -50,7 +62,22 @@ export function TransitPanel() {
           </h2>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={stopQuery}
+              onChange={(e) => setStopQuery(e.target.value)}
+              placeholder="Filter stops..."
+              aria-label="Filter nearby stops or routes"
+              className="w-36 rounded-lg border border-slate-300 bg-white py-1 pl-7 pr-2 text-xs text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+            />
+          </div>
+
           <label htmlFor="transit-mode-filter" className="text-xs font-medium text-slate-600 dark:text-slate-300">
             Mode:
           </label>
@@ -82,7 +109,7 @@ export function TransitPanel() {
         </div>
       ) : stops.length === 0 ? (
         <p className="mt-4 rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-600 dark:border-slate-600 dark:text-slate-300">
-          No transit stops found within {formatDistance(settings.transitRadiusMeters, settings.distanceUnit)}. Try increasing the search radius in Settings.
+          No matching transit stops found. Try clearing the filter or increasing the search radius in Settings.
         </p>
       ) : (
         <ul className="mt-4 space-y-3">
@@ -109,7 +136,7 @@ export function TransitPanel() {
                     <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{stop.name}</h3>
                   </div>
                   <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {formatDistance(stop.distanceMeters, settings.distanceUnit)} away • {stop.modes.join(', ')}
+                    {formatDistance(stop.distanceMeters, settings.distanceUnit)} • {formatWalkingTime(stop.distanceMeters)} • {stop.modes.join(', ')}
                   </span>
                 </div>
 

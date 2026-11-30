@@ -45,6 +45,13 @@ export interface AirQualityData {
   fromCache?: boolean;
 }
 
+export interface DailyWeatherPoint {
+  date: string;
+  tempMaxC: number | null;
+  tempMinC: number | null;
+  conditionLabel: string;
+}
+
 export interface WeatherData {
   locationId: string;
   temperatureC: number | null;
@@ -53,6 +60,7 @@ export interface WeatherData {
   windSpeedKmh: number | null;
   weatherCode: number | null;
   conditionLabel: string;
+  daily?: DailyWeatherPoint[];
   fetchedAt: string;
   fromCache?: boolean;
 }

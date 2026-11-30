@@ -13,3 +13,8 @@ export function formatDistance(meters: number, unit: DistanceUnit): string {
   }
   return `${String(Math.round(meters))} m`;
 }
+
+export function formatWalkingTime(meters: number): string {
+  const mins = Math.max(1, Math.round(meters / 80));
+  return `~${String(mins)} min walk`;
+}

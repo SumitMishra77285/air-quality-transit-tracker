@@ -13,9 +13,15 @@ interface OpenMeteoWeatherResponse {
     wind_speed_10m?: number | null;
     weather_code?: number | null;
   };
+  daily?: {
+    time: string[];
+    temperature_2m_max?: Array<number | null>;
+    temperature_2m_min?: Array<number | null>;
+    weather_code?: Array<number | null>;
+  };
 }
 
-function describeWmoCode(code: number | null): string {
+export function describeWmoCode(code: number | null): string {
   if (code === null) return 'Unavailable';
   if (code === 0) return 'Clear Sky';
   if (code <= 3) return 'Partly Cloudy';
@@ -32,7 +38,7 @@ export async function fetchWeather(
   location: LocationPoint,
   options: { forceRefresh?: boolean } = {},
 ): Promise<WeatherData> {
-  const cacheKey = `wx_${location.latitude.toFixed(3)}_${location.longitude.toFixed(3)}`;
+  const cacheKey = `wx_v2_${location.latitude.toFixed(3)}_${location.longitude.toFixed(3)}`;
 
   if (!options.forceRefresh) {
     const cached = readCache<WeatherData>(cacheKey);
@@ -45,12 +51,24 @@ export async function fetchWeather(
     latitude: location.latitude.toFixed(4),
     longitude: location.longitude.toFixed(4),
     current: 'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code',
+    daily: 'temperature_2m_max,temperature_2m_min,weather_code',
+    forecast_days: '5',
     timezone: 'auto',
   });
 
   const url = `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
   const raw = await fetchJson<OpenMeteoWeatherResponse>(url);
   const code = raw.current?.weather_code ?? null;
+
+  const daily = (raw.daily?.time ?? []).slice(0, 5).map((date, idx) => {
+    const dayCode = raw.daily?.weather_code?.[idx] ?? null;
+    return {
+      date,
+      tempMaxC: raw.daily?.temperature_2m_max?.[idx] ?? null,
+      tempMinC: raw.daily?.temperature_2m_min?.[idx] ?? null,
+      conditionLabel: describeWmoCode(dayCode),
+    };
+  });
 
   const result: WeatherData = {
     locationId: location.id,
@@ -60,6 +78,7 @@ export async function fetchWeather(
     windSpeedKmh: raw.current?.wind_speed_10m ?? null,
     weatherCode: code,
     conditionLabel: describeWmoCode(code),
+    daily,
     fetchedAt: raw.current?.time ?? new Date().toISOString(),
     fromCache: false,
   };
