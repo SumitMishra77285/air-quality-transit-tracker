@@ -1,8 +1,16 @@
 import { useState, type FormEvent } from 'react';
-import { Crosshair, Search, Star } from 'lucide-react';
+import { Crosshair, MapPin, Search, Star } from 'lucide-react';
 import { reverseGeocode, searchLocations } from '../api/geocoding';
 import { useAppContext } from '../context/AppContext';
 import type { LocationPoint } from '../types';
+
+const QUICK_CITIES: LocationPoint[] = [
+  { id: '30.7333,76.7794', name: 'Chandigarh', region: 'Punjab', country: 'India', latitude: 30.7333, longitude: 76.7794, source: 'search' },
+  { id: '31.6340,74.8723', name: 'Amritsar', region: 'Punjab', country: 'India', latitude: 31.634, longitude: 74.8723, source: 'search' },
+  { id: '28.6139,77.2090', name: 'New Delhi', region: 'Delhi', country: 'India', latitude: 28.6139, longitude: 77.209, source: 'search' },
+  { id: '51.5074,-0.1278', name: 'London', region: 'England', country: 'UK', latitude: 51.5074, longitude: -0.1278, source: 'search' },
+  { id: '35.6762,139.6503', name: 'Tokyo', region: 'Tokyo', country: 'Japan', latitude: 35.6762, longitude: 139.6503, source: 'search' },
+];
 
 export function LocationPicker() {
   const { state, selectLocation, toggleFavoriteLocation } = useAppContext();
@@ -74,31 +82,33 @@ export function LocationPicker() {
   return (
     <section
       aria-labelledby="location-picker-heading"
-      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+      className="rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm transition hover:shadow-md dark:border-slate-700 dark:bg-slate-800/90 sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id="location-picker-heading" className="text-base font-semibold text-slate-900">
-            Active Location
-          </h2>
-          <p className="text-sm text-slate-600">
-            {state.activeLocation.name}
-            {state.activeLocation.region ? `, ${state.activeLocation.region}` : ''}
-            {state.activeLocation.country ? ` • ${state.activeLocation.country}` : ''}
-            <span className="ml-2 text-xs text-slate-500">
-              ({state.activeLocation.latitude.toFixed(3)}, {state.activeLocation.longitude.toFixed(3)})
-            </span>
-          </p>
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300">
+            <MapPin className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h2 id="location-picker-heading" className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              {state.activeLocation.name}
+              {state.activeLocation.region ? `, ${state.activeLocation.region}` : ''}
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {state.activeLocation.country ? `${state.activeLocation.country} • ` : ''}
+              {state.activeLocation.latitude.toFixed(3)}, {state.activeLocation.longitude.toFixed(3)}
+            </p>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={() => toggleFavoriteLocation(state.activeLocation)}
           aria-pressed={isFavorite}
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
+          className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-sm font-medium transition active:scale-95 ${
             isFavorite
-              ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
-              : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+              ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200'
+              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200'
           }`}
         >
           <Star className={`h-4 w-4 ${isFavorite ? 'fill-amber-500 text-amber-500' : ''}`} aria-hidden="true" />
@@ -120,15 +130,15 @@ export function LocationPicker() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search city or neighborhood (e.g. Chandigarh, London, Seattle)..."
-            className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400"
+            placeholder="Search any city or neighborhood..."
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
           />
         </div>
         <div className="flex gap-2">
           <button
             type="submit"
             disabled={searching}
-            className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 disabled:opacity-60"
+            className="rounded-xl bg-gradient-to-r from-sky-600 to-teal-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:from-sky-700 hover:to-teal-700 active:scale-95 disabled:opacity-60"
           >
             {searching ? 'Searching...' : 'Search'}
           </button>
@@ -136,16 +146,37 @@ export function LocationPicker() {
             type="button"
             onClick={handleGeolocate}
             disabled={locating}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-95 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
           >
-            <Crosshair className="h-4 w-4" aria-hidden="true" />
-            {locating ? 'Locating...' : 'Use My Location'}
+            <Crosshair className={`h-4 w-4 ${locating ? 'animate-spin' : ''}`} aria-hidden="true" />
+            {locating ? 'Locating...' : 'Use GPS'}
           </button>
         </div>
       </form>
 
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Quick jump:</span>
+        {QUICK_CITIES.map((city) => {
+          const isActive = state.activeLocation.id === city.id;
+          return (
+            <button
+              key={city.id}
+              type="button"
+              onClick={() => selectLocation(city)}
+              className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition active:scale-95 ${
+                isActive
+                  ? 'bg-sky-600 text-white'
+                  : 'bg-slate-100 text-slate-700 hover:bg-sky-100 hover:text-sky-800 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-sky-900'
+              }`}
+            >
+              {city.name}
+            </button>
+          );
+        })}
+      </div>
+
       {error && (
-        <p role="alert" className="mt-2 text-sm text-rose-700">
+        <p role="alert" className="mt-2 text-sm text-rose-700 dark:text-rose-400">
           {error}
         </p>
       )}
@@ -153,7 +184,7 @@ export function LocationPicker() {
       {results.length > 0 && (
         <ul
           aria-label="Location search results"
-          className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-slate-50"
+          className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-slate-50 dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-900"
         >
           {results.map((item) => (
             <li key={item.id}>
@@ -164,13 +195,13 @@ export function LocationPicker() {
                   setResults([]);
                   setQuery('');
                 }}
-                className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-sky-50"
+                className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-sm transition hover:bg-sky-50 dark:hover:bg-slate-800"
               >
-                <span className="font-medium text-slate-900">
+                <span className="font-medium text-slate-900 dark:text-slate-100">
                   {item.name}
                   {item.region ? `, ${item.region}` : ''}
                 </span>
-                <span className="text-xs text-slate-500">{item.country}</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">{item.country}</span>
               </button>
             </li>
           ))}
