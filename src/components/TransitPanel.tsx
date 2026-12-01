@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Bus, Search, Star, Train } from 'lucide-react';
+import { Bus, Clock, LocateFixed, Search, Star, Train } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import type { DepartureStatus, TransitMode } from '../types';
 import { formatDistance, formatWalkingTime } from '../utils/format';
@@ -19,6 +20,17 @@ const MODE_TABS: Array<{ id: TransitMode | 'all'; label: string }> = [
   { id: 'tram', label: 'Tram' },
 ];
 
+type SortMode = 'distance' | 'eta';
+
+function catchabilityBadge(etaMinutes: number, distanceMeters: number): { label: string; cls: string } | null {
+  if (etaMinutes < 0) return null;
+  const walkMins = Math.max(1, Math.round(distanceMeters / 80));
+  const buffer = etaMinutes - walkMins;
+  if (buffer < 0) return { label: 'Likely missed', cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400' };
+  if (buffer <= 2) return { label: 'Leave now!', cls: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200' };
+  return { label: `Leave in ${String(buffer)} min`, cls: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200' };
+}
+
 export function TransitPanel() {
   const { state, selectStop, toggleFavoriteRoute } = useAppContext();
   const {
@@ -31,6 +43,7 @@ export function TransitPanel() {
     settings,
   } = state;
   const [modeFilter, setModeFilter] = useState<TransitMode | 'all'>('all');
+  const [sortBy, setSortBy] = useState<SortMode>('distance');
   const [stopQuery, setStopQuery] = useState('');
 
   useEffect(() => {
@@ -42,7 +55,7 @@ export function TransitPanel() {
   }, [selectedStopId]);
 
   const queryLower = stopQuery.trim().toLowerCase();
-  const stops = (transit?.stops ?? []).filter((stop) => {
+  const filteredStops = (transit?.stops ?? []).filter((stop) => {
     const matchesMode = modeFilter === 'all' || stop.modes.includes(modeFilter);
     if (!matchesMode) return false;
     if (!queryLower) return true;
@@ -56,6 +69,17 @@ export function TransitPanel() {
     );
   });
 
+  const stops = [...filteredStops].sort((a, b) => {
+    if (sortBy === 'eta') {
+      const etaA = a.departures[0]?.etaMinutes ?? 999;
+      const etaB = b.departures[0]?.etaMinutes ?? 999;
+      return (etaA < 0 ? 999 : etaA) - (etaB < 0 ? 999 : etaB);
+    }
+    return a.distanceMeters - b.distanceMeters;
+  });
+
+  const isRealtimeFeed = transit?.provider === 'transitland';
+
   return (
     <section
       aria-labelledby="transit-heading"
@@ -68,44 +92,81 @@ export function TransitPanel() {
           <h2 id="transit-heading" className="text-base font-semibold text-slate-900 dark:text-slate-100">
             Nearby Transit Stops &amp; ETAs
           </h2>
+          {selectedStopId && (
+            <button
+              type="button"
+              onClick={() => selectStop(null)}
+              className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-medium text-sky-800 hover:bg-sky-200 dark:bg-sky-950 dark:text-sky-200"
+            >
+              <LocateFixed className="h-3 w-3" aria-hidden="true" />
+              Clear selection
+            </button>
+          )}
         </div>
 
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            value={stopQuery}
-            onChange={(e) => setStopQuery(e.target.value)}
-            placeholder="Filter stops or routes..."
-            aria-label="Filter nearby stops or routes"
-            className="w-44 rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2.5 text-xs text-slate-800 focus:bg-white dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={stopQuery}
+              onChange={(e) => setStopQuery(e.target.value)}
+              placeholder="Filter stops or routes..."
+              aria-label="Filter nearby stops or routes"
+              className="w-40 rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2.5 text-xs text-slate-800 focus:bg-white dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+            />
+          </div>
+
+          <select
+            aria-label="Sort transit stops"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortMode)}
+            className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
+          >
+            <option value="distance">Nearest first</option>
+            <option value="eta">Soonest ETA</option>
+          </select>
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by transit mode">
-        {MODE_TABS.map((tab) => {
-          const active = modeFilter === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setModeFilter(tab.id)}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition active:scale-95 ${
-                active
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by transit mode">
+          {MODE_TABS.map((tab) => {
+            const active = modeFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setModeFilter(tab.id)}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition active:scale-95 ${
+                  active
+                    ? 'bg-sky-600 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+          {isRealtimeFeed ? (
+            'Live GTFS-RT feed active'
+          ) : (
+            <>
+              OpenStreetMap / estimated ETAs •{' '}
+              <Link to="/settings" className="font-medium text-sky-700 underline dark:text-sky-400">
+                Add Transitland key
+              </Link>
+            </>
+          )}
+        </span>
       </div>
 
       {transitError && (
@@ -161,6 +222,7 @@ export function TransitPanel() {
                     {stop.departures.map((dep) => {
                       const favId = `${stop.id}:${dep.routeShortName}`;
                       const isFav = favoriteRoutes.some((r) => r.id === favId);
+                      const catchInfo = catchabilityBadge(dep.etaMinutes, stop.distanceMeters);
 
                       return (
                         <li
@@ -177,7 +239,14 @@ export function TransitPanel() {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {catchInfo && (
+                              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${catchInfo.cls}`}>
+                                <Clock className="h-3 w-3" aria-hidden="true" />
+                                {catchInfo.label}
+                              </span>
+                            )}
+
                             <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGES[dep.status]}`}>
                               {dep.etaMinutes >= 0
                                 ? `${String(dep.etaMinutes)} min (${dep.status})`

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
-import { MapPin } from 'lucide-react';
+import { LocateFixed, MapPin } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { formatDistance } from '../utils/format';
 
@@ -106,20 +106,47 @@ export function MapView() {
     selectStop,
   ]);
 
+  function handleResetCenter() {
+    selectStop(null);
+    mapRef.current?.setView(
+      [state.activeLocation.latitude, state.activeLocation.longitude],
+      14,
+      { animate: true },
+    );
+  }
+
   return (
     <section
       aria-labelledby="map-view-heading"
       className="rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm transition hover:shadow-md dark:border-slate-700 dark:bg-slate-800/90 sm:p-5"
     >
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <MapPin className="h-5 w-5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
           <h2 id="map-view-heading" className="text-base font-semibold text-slate-900 dark:text-slate-100">
             Area, AQI Zone &amp; Stop Map
           </h2>
         </div>
-        <span className="text-xs text-slate-500 dark:text-slate-400">
-          {state.transit?.stops.length ?? 0} stops plotted (click pin to sync)
+
+        <button
+          type="button"
+          onClick={handleResetCenter}
+          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
+        >
+          <LocateFixed className="h-3.5 w-3.5 text-sky-600" aria-hidden="true" />
+          Reset Center
+        </button>
+      </div>
+
+      <div className="mb-3 flex flex-wrap items-center gap-4 text-[11px] text-slate-500 dark:text-slate-400">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-sky-500" /> Active City
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Transit Stop ({state.transit?.stops.length ?? 0})
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full border border-dashed border-slate-500" /> AQI Radius
         </span>
       </div>
 
