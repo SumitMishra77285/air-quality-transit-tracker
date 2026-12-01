@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, Info, RefreshCw, Wind } from 'lucide-react';
+import { Download, Info, Printer, RefreshCw, Wind } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { classifyAqi } from '../utils/aqi';
 import { downloadSiteReportCsv } from '../utils/exportCsv';
@@ -73,7 +73,17 @@ export function AirQualityPanel() {
           </h2>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            aria-label="Print or save report as PDF"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-50 active:scale-95 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
+          >
+            <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+            Print / PDF
+          </button>
+
           <button
             type="button"
             onClick={() =>

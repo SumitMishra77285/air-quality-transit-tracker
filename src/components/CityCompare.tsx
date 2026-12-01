@@ -35,6 +35,13 @@ export function CityCompare() {
     if (locB) void fetchAirQuality(locB).then(setDataB).catch(() => setDataB(null));
   }, [cityAId, cityBId]);
 
+  const nameA = options.find((c) => c.id === cityAId)?.name ?? 'City A';
+  const nameB = options.find((c) => c.id === cityBId)?.name ?? 'City B';
+
+  const maxAqiBar = Math.max(100, dataA?.usAqi ?? 0, dataB?.usAqi ?? 0);
+  const pctA = dataA?.usAqi !== null && dataA?.usAqi !== undefined ? Math.round((dataA.usAqi / maxAqiBar) * 100) : 0;
+  const pctB = dataB?.usAqi !== null && dataB?.usAqi !== undefined ? Math.round((dataB.usAqi / maxAqiBar) * 100) : 0;
+
   const rows = [
     { label: 'US AQI', a: dataA?.usAqi, b: dataB?.usAqi },
     { label: 'PM2.5 (µg/m³)', a: dataA?.pollutants.pm25, b: dataB?.pollutants.pm25 },
@@ -46,10 +53,10 @@ export function CityCompare() {
   return (
     <section
       aria-labelledby="compare-heading"
-      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-5"
+      className="rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm transition hover:shadow-md dark:border-slate-700 dark:bg-slate-800/90 sm:p-5"
     >
       <div className="flex items-center gap-2">
-        <ArrowLeftRight className="h-5 w-5 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+        <ArrowLeftRight className="h-5 w-5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
         <h2 id="compare-heading" className="text-base font-semibold text-slate-900 dark:text-slate-100">
           City Comparison
         </h2>
@@ -83,17 +90,34 @@ export function CityCompare() {
         </label>
       </div>
 
+      <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-2.5 text-xs dark:bg-slate-900/50">
+        <div>
+          <div className="flex justify-between font-medium text-slate-700 dark:text-slate-200">
+            <span>{nameA}</span>
+            <span>AQI {dataA?.usAqi !== null && dataA?.usAqi !== undefined ? Math.round(dataA.usAqi) : '—'}</span>
+          </div>
+          <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+            <div style={{ width: `${String(pctA)}%` }} className="h-full rounded-full bg-sky-500 transition-all duration-500" />
+          </div>
+        </div>
+        <div>
+          <div className="flex justify-between font-medium text-slate-700 dark:text-slate-200">
+            <span>{nameB}</span>
+            <span>AQI {dataB?.usAqi !== null && dataB?.usAqi !== undefined ? Math.round(dataB.usAqi) : '—'}</span>
+          </div>
+          <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+            <div style={{ width: `${String(pctB)}%` }} className="h-full rounded-full bg-amber-500 transition-all duration-500" />
+          </div>
+        </div>
+      </div>
+
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400">
               <th className="py-1.5 font-medium">Metric</th>
-              <th className="py-1.5 text-right font-medium">
-                {options.find((c) => c.id === cityAId)?.name ?? 'City A'}
-              </th>
-              <th className="py-1.5 text-right font-medium">
-                {options.find((c) => c.id === cityBId)?.name ?? 'City B'}
-              </th>
+              <th className="py-1.5 text-right font-medium">{nameA}</th>
+              <th className="py-1.5 text-right font-medium">{nameB}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-700">

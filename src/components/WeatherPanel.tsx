@@ -1,15 +1,41 @@
-import { CloudSun, Droplets, Thermometer, Wind } from 'lucide-react';
+import {
+  Cloud,
+  CloudFog,
+  CloudLightning,
+  CloudRain,
+  CloudSun,
+  Droplets,
+  Snowflake,
+  Sun,
+  Thermometer,
+  Wind,
+} from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
+
+function ConditionIcon({ label }: { label: string }) {
+  const l = label.toLowerCase();
+  if (l.includes('clear')) return <Sun className="mx-auto h-4 w-4 text-amber-500" aria-hidden="true" />;
+  if (l.includes('thunder')) return <CloudLightning className="mx-auto h-4 w-4 text-indigo-500" aria-hidden="true" />;
+  if (l.includes('rain') || l.includes('drizzle')) return <CloudRain className="mx-auto h-4 w-4 text-sky-500" aria-hidden="true" />;
+  if (l.includes('snow')) return <Snowflake className="mx-auto h-4 w-4 text-cyan-400" aria-hidden="true" />;
+  if (l.includes('fog') || l.includes('haze')) return <CloudFog className="mx-auto h-4 w-4 text-slate-400" aria-hidden="true" />;
+  return <Cloud className="mx-auto h-4 w-4 text-slate-500" aria-hidden="true" />;
+}
 
 export function WeatherPanel() {
   const { state } = useAppContext();
   const { weather, weatherLoading, weatherError } = state;
 
+  const bestDayDate =
+    weather?.daily?.find((d) => d.conditionLabel === 'Clear Sky')?.date ??
+    weather?.daily?.find((d) => d.conditionLabel === 'Partly Cloudy')?.date ??
+    null;
+
   return (
     <section
       aria-labelledby="weather-heading"
       aria-live="polite"
-      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-5"
+      className="rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm transition hover:shadow-md dark:border-slate-700 dark:bg-slate-800/90 sm:p-5"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -93,12 +119,27 @@ export function WeatherPanel() {
                 const label = new Date(`${day.date}T12:00:00`).toLocaleDateString(undefined, {
                   weekday: 'short',
                 });
+                const isBest = bestDayDate === day.date;
                 return (
                   <div
                     key={day.date}
-                    className="rounded-lg bg-slate-50 px-2.5 py-2 text-center text-xs dark:bg-slate-900/50"
+                    className={`rounded-xl border px-2.5 py-2 text-center text-xs ${
+                      isBest
+                        ? 'border-emerald-300 bg-emerald-50/70 dark:border-emerald-700 dark:bg-emerald-950/30'
+                        : 'border-transparent bg-slate-50 dark:bg-slate-900/50'
+                    }`}
                   >
-                    <p className="font-semibold text-slate-800 dark:text-slate-200">{label}</p>
+                    <div className="flex items-center justify-center gap-1">
+                      <p className="font-semibold text-slate-800 dark:text-slate-200">{label}</p>
+                      {isBest && (
+                        <span className="rounded-full bg-emerald-600 px-1.5 py-0.2 text-[9px] font-bold text-white">
+                          Best
+                        </span>
+                      )}
+                    </div>
+                    <div className="my-1">
+                      <ConditionIcon label={day.conditionLabel} />
+                    </div>
                     <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
                       {day.conditionLabel}
                     </p>

@@ -17,3 +17,26 @@
   clip: auto;
   white-space: normal;
 }
+
+@media print {
+  header,
+  footer,
+  button,
+  form,
+  input,
+  select {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  section,
+  aside {
+    break-inside: avoid;
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
+  }
+}
