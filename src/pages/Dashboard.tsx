@@ -9,6 +9,7 @@ import { FavoritesPanel } from '../components/FavoritesPanel';
 import { HealthGroupAdvisories } from '../components/HealthGroupAdvisories';
 import { LocationPicker } from '../components/LocationPicker';
 import { MapView } from '../components/MapView';
+import { OutdoorComfortCard } from '../components/OutdoorComfortCard';
 import { SeasonalContext } from '../components/SeasonalContext';
 import { TransitPanel } from '../components/TransitPanel';
 import { WeatherPanel } from '../components/WeatherPanel';
@@ -67,6 +68,7 @@ export function Dashboard() {
             <WeatherPanel />
           </div>
           <div className="space-y-5 lg:col-span-1">
+            <OutdoorComfortCard />
             <HealthGroupAdvisories />
             <FavoritesPanel />
           </div>
@@ -109,6 +111,7 @@ export function Dashboard() {
             <TransitPanel />
           </div>
           <div className="space-y-5 lg:col-span-1">
+            <OutdoorComfortCard />
             <HealthGroupAdvisories />
             <SeasonalContext />
             <ExposureCalculator />

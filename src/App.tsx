@@ -14,6 +14,23 @@ function AppShell() {
     document.documentElement.classList.toggle('dark', isDark);
   }, [isDark]);
 
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+
+      if (e.key === '/') {
+        e.preventDefault();
+        document.getElementById('location-search-input')?.focus();
+      } else if (e.key.toLowerCase() === 'd') {
+        updateSettings({ darkMode: !isDark });
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isDark, updateSettings]);
+
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-br from-sky-50 via-slate-50 to-emerald-50/70 text-slate-900 transition-colors dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 dark:text-slate-100">
       <a
@@ -43,7 +60,7 @@ function AppShell() {
               </div>
               <p className="hidden text-[11px] text-slate-500 dark:text-slate-400 sm:flex sm:items-center sm:gap-1">
                 <Sparkles className="h-3 w-3 text-sky-500" aria-hidden="true" />
-                Smart Air Quality, Weather &amp; Transit
+                Smart Air Quality, Weather &amp; Transit (Press / to search, D for theme)
               </p>
             </div>
           </div>

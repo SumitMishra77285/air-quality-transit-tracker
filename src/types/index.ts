@@ -60,6 +60,9 @@ export interface WeatherData {
   windSpeedKmh: number | null;
   weatherCode: number | null;
   conditionLabel: string;
+  uvIndexMax?: number | null;
+  sunrise?: string | null;
+  sunset?: string | null;
   daily?: DailyWeatherPoint[];
   fetchedAt: string;
   fromCache?: boolean;

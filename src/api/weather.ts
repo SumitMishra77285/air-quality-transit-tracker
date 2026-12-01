@@ -18,6 +18,9 @@ interface OpenMeteoWeatherResponse {
     temperature_2m_max?: Array<number | null>;
     temperature_2m_min?: Array<number | null>;
     weather_code?: Array<number | null>;
+    uv_index_max?: Array<number | null>;
+    sunrise?: string[];
+    sunset?: string[];
   };
 }
 
@@ -38,7 +41,7 @@ export async function fetchWeather(
   location: LocationPoint,
   options: { forceRefresh?: boolean } = {},
 ): Promise<WeatherData> {
-  const cacheKey = `wx_v2_${location.latitude.toFixed(3)}_${location.longitude.toFixed(3)}`;
+  const cacheKey = `wx_v3_${location.latitude.toFixed(3)}_${location.longitude.toFixed(3)}`;
 
   if (!options.forceRefresh) {
     const cached = readCache<WeatherData>(cacheKey);
@@ -51,7 +54,7 @@ export async function fetchWeather(
     latitude: location.latitude.toFixed(4),
     longitude: location.longitude.toFixed(4),
     current: 'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code',
-    daily: 'temperature_2m_max,temperature_2m_min,weather_code',
+    daily: 'temperature_2m_max,temperature_2m_min,weather_code,uv_index_max,sunrise,sunset',
     forecast_days: '5',
     timezone: 'auto',
   });
@@ -78,6 +81,9 @@ export async function fetchWeather(
     windSpeedKmh: raw.current?.wind_speed_10m ?? null,
     weatherCode: code,
     conditionLabel: describeWmoCode(code),
+    uvIndexMax: raw.daily?.uv_index_max?.[0] ?? null,
+    sunrise: raw.daily?.sunrise?.[0] ?? null,
+    sunset: raw.daily?.sunset?.[0] ?? null,
     daily,
     fetchedAt: raw.current?.time ?? new Date().toISOString(),
     fromCache: false,

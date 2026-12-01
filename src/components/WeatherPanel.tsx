@@ -7,6 +7,8 @@ import {
   Droplets,
   Snowflake,
   Sun,
+  Sunrise,
+  Sunset,
   Thermometer,
   Wind,
 } from 'lucide-react';
@@ -112,6 +114,27 @@ export function WeatherPanel() {
               </dd>
             </div>
           </dl>
+
+          {weather && (
+            <div className="mt-3 flex flex-wrap items-center gap-4 rounded-xl bg-amber-50/70 px-3 py-2 text-xs text-amber-950 dark:bg-amber-950/30 dark:text-amber-200">
+              <span className="inline-flex items-center gap-1 font-medium">
+                <Sun className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+                Max UV: {weather.uvIndexMax !== null && weather.uvIndexMax !== undefined ? weather.uvIndexMax.toFixed(1) : '—'}
+              </span>
+              {weather.sunrise && (
+                <span className="inline-flex items-center gap-1">
+                  <Sunrise className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" />
+                  Sunrise: {weather.sunrise.slice(11, 16)}
+                </span>
+              )}
+              {weather.sunset && (
+                <span className="inline-flex items-center gap-1">
+                  <Sunset className="h-3.5 w-3.5 text-indigo-500" aria-hidden="true" />
+                  Sunset: {weather.sunset.slice(11, 16)}
+                </span>
+              )}
+            </div>
+          )}
 
           {weather?.daily && weather.daily.length > 0 && (
             <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 dark:border-slate-700 sm:grid-cols-5">

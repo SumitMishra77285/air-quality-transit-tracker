@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Download, Info, Printer, RefreshCw, Wind } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { classifyAqi } from '../utils/aqi';
@@ -36,6 +36,19 @@ export function AirQualityPanel() {
   const { state, refreshData } = useAppContext();
   const { airQuality, aqLoading, aqError, settings, activeLocation, weather, transit } = state;
   const [selectedPollutant, setSelectedPollutant] = useState<string | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(settings.autoRefreshMinutes * 60);
+
+  useEffect(() => {
+    setSecondsLeft(settings.autoRefreshMinutes * 60);
+  }, [settings.autoRefreshMinutes, airQuality?.fetchedAt]);
+
+  useEffect(() => {
+    if (settings.autoRefreshMinutes <= 0) return;
+    const timer = window.setInterval(() => {
+      setSecondsLeft((prev) => (prev > 1 ? prev - 1 : settings.autoRefreshMinutes * 60));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [settings.autoRefreshMinutes]);
 
   const activeAqi =
     settings.aqiStandard === 'eu'
@@ -58,6 +71,8 @@ export function AirQualityPanel() {
   ];
 
   const guide = selectedPollutant ? POLLUTANT_GUIDE[selectedPollutant] : null;
+  const mins = Math.floor(secondsLeft / 60);
+  const secs = secondsLeft % 60;
 
   return (
     <section
@@ -71,6 +86,11 @@ export function AirQualityPanel() {
           <h2 id="air-quality-heading" className="text-base font-semibold text-slate-900 dark:text-slate-100">
             Air Quality ({settings.aqiStandard === 'eu' ? 'EU AQI' : 'US AQI'})
           </h2>
+          {settings.autoRefreshMinutes > 0 && (
+            <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300 sm:inline">
+              Next refresh {mins}m {String(secs).padStart(2, '0')}s
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

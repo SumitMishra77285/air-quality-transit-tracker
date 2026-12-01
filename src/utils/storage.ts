@@ -5,6 +5,7 @@ const STORAGE_KEYS = {
   FAVORITE_LOCATIONS: 'airpulse_fav_locations',
   FAVORITE_ROUTES: 'airpulse_fav_routes',
   SEARCH_HISTORY: 'airpulse_search_history',
+  CITY_NOTES: 'airpulse_city_notes',
   SETTINGS: 'airpulse_settings',
 } as const;
 
@@ -16,14 +17,14 @@ interface CacheEnvelope<T> {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   aqiStandard: 'us',
+  distanceUnit: 'metric',
+  aqiAlertThreshold: 150,
   autoRefreshMinutes: 5,
   transitRadiusMeters: 800,
   transitlandApiKey: '',
   openaqApiKey: '',
   enableOfflineSw: false,
   darkMode: false,
-  distanceUnit: 'metric',
-  aqiAlertThreshold: 150,
 };
 
 export function readCache<T>(key: string): T | null {
@@ -135,6 +136,18 @@ export const storage = {
     readJson<LocationPoint[]>(STORAGE_KEYS.SEARCH_HISTORY, []),
   saveSearchHistory: (items: LocationPoint[]): void =>
     writeJson(STORAGE_KEYS.SEARCH_HISTORY, items),
+
+  getCityNotes: (): Record<string, string> =>
+    readJson<Record<string, string>>(STORAGE_KEYS.CITY_NOTES, {}),
+  saveCityNote: (locationId: string, note: string): void => {
+    const all = readJson<Record<string, string>>(STORAGE_KEYS.CITY_NOTES, {});
+    if (note.trim()) {
+      all[locationId] = note;
+    } else {
+      delete all[locationId];
+    }
+    writeJson(STORAGE_KEYS.CITY_NOTES, all);
+  },
 
   getSettings: (): AppSettings => ({
     ...DEFAULT_SETTINGS,
